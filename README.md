@@ -184,7 +184,7 @@ DORMIGO utilizes mobile development technologies, backend services, database man
 | Flutter | Mobile Framework | Develops the mobile user interface and application functionalities. |
 | Supabase | Backend Service | Handles authentication, backend operations, and data synchronization. |
 | PostgreSQL | Database | Stores user profiles, pantry items, recipes, and food consumption records. |
-| AI Integration / API | Artificial Intelligence | Supports AI-assisted food identification and recipe recommendations. |
+| AI Integration / Machine Learning | Artificial Intelligence | Supports AI-assisted food identification, smart recipe recommendations, and machine-learning-based waste risk prediction. |
 | Visual Studio Code | Code Editor | Used for writing, editing, debugging, and managing source code. |
 | Android Studio | Development Tool | Provides Android SDK tools, emulation, and application build support. |
 | Figma | UI/UX Design | Used for application layouts and interface prototyping. |
@@ -196,7 +196,7 @@ DORMIGO utilizes mobile development technologies, backend services, database man
 
 ## AI Integration
 
-Artificial Intelligence is integrated into two major functionalities of DORMIGO to improve food inventory management and meal discovery.
+Artificial Intelligence is integrated into three major functionalities of DORMIGO to improve food inventory management and meal discovery.
 
 **1. AI-Assisted Food Identification**
 
@@ -204,7 +204,26 @@ The AI integration assists users in identifying food items through uploaded or c
 
 **2. AI-Powered Smart Recipe Recommendations**
 
-The AI integration analyzes the ingredients available in the user's digital pantry and considers selected dormitory cooking equipment to generate practical meal suggestions. This feature helps users discover possible meals using ingredients they already own while considering the cooking appliances available in their dormitories. Through these AI-powered functionalities, DORMIGO aims to provide a more convenient and efficient food management experience.
+The AI integration analyzes the ingredients available in the user's digital pantry and considers selected dormitory cooking equipment to generate practical meal suggestions. This feature helps users discover possible meals using ingredients they already own while considering the cooking appliances available in their dormitories.
+
+**3. AI-Powered Waste Risk Prediction**
+
+DORMIGO includes a machine-learning feature that estimates the likelihood of a pantry item being discarded. The predictor uses a Logistic Regression model trained on a simulated dataset of 3,000 pantry records.
+
+The model considers six input features: food category, storage location, days until expiration, days since addition to the pantry, item quantity, and past waste rate. It produces a risk score and classifies each item as Low, Medium, or High risk.
+
+The trained model is exported as a JSON asset and integrated into the Flutter application through the `WasteRiskService`. The `WasteRiskBadge` widget displays the predicted risk level on supported pantry items. This feature is intended to help users identify items that may need attention before they become waste.
+
+**Current Limitation:** The model was trained using simulated data rather than actual user consumption and disposal records. Its predictions should therefore be treated as estimates and require validation using real-world pantry data.
+
+Through these AI-powered functionalities, DORMIGO aims to provide a more convenient and efficient food management experience.
+
+**AI Feature Contributions**
+
+| Contributor | Contribution |
+|-------------|--------------|
+| Aila Roshiele Donayre | Waste Risk Predictor application integration, including pantry risk indicators and supporting application components. |
+| Gil Bryan Guillermo | Waste Risk Predictor model development and training. |
 
 <br>
 
