@@ -33,3 +33,4 @@ flutter:
   assets:
     - .env.example
     - .env.local
+    - assets/models/waste_risk_model.json

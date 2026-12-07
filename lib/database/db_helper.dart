@@ -125,6 +125,23 @@ class DbHelper {
         .eq('user_id', uid);
   }
 
+  // --- WASTE EVENTS ---
+  /// Appends one row to `pantry_events`. [outcome] is 'used' or 'discarded'.
+  Future<void> insertPantryEvent(JsonMap data) async {
+    final uid = await requireAuthenticatedUserId();
+    await _client.from('pantry_events').insert({...data, 'user_id': uid});
+  }
+
+  /// Rows from the `user_waste_rates` view: one per category for the signed-in
+  /// user, with `discarded_count`, `total_count` and `past_waste_rate`.
+  Future<List<JsonMap>> fetchWasteRates() async {
+    await requireAuthenticatedUserId();
+    final response = await _client
+        .from('user_waste_rates')
+        .select('category, discarded_count, total_count, past_waste_rate');
+    return List<JsonMap>.from(response);
+  }
+
   // --- EQUIPMENT ---
   Future<List<String>> fetchUserEquipment() async {
     final uid = await requireAuthenticatedUserId();

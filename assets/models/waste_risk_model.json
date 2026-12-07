@@ -1,0 +1,23 @@
+{
+  "_note": "PLACEHOLDER weights, hand-picked, not trained. Replace this file with Person 1's model.json and run `flutter test test/waste_risk_service_test.dart`.",
+  "type": "logistic_regression",
+  "intercept": -1.0,
+  "weights": {
+    "days_until_expiry": -0.12,
+    "days_since_added": 0.05,
+    "quantity": 0.05,
+    "past_waste_rate": 3.0
+  },
+  "category": {
+    "vegetables": 0.6,
+    "dairy": 0.4,
+    "protein": 0.3,
+    "grains": -0.8,
+    "other": -0.3
+  },
+  "storage_location": {
+    "shelf": 0.0,
+    "fridge": 0.2,
+    "freezer": -1.2
+  }
+}

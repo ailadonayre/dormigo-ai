@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../models/pantry_item.dart';
 import '../providers/pantry_provider.dart';
+import '../services/waste_risk_service.dart';
 import '../utils/theme.dart';
+import '../widgets/waste_risk_badge.dart';
 
 class ExpiryTrackerScreen extends StatefulWidget {
   const ExpiryTrackerScreen({super.key});
@@ -34,17 +36,20 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
     return 'Exp: ${months[date.month - 1]} ${date.day}';
   }
 
-  Future<void> _handleItemAction(PantryItem item, String status) async {
+  Future<void> _handleItemAction(
+    PantryItem item,
+    RemovalOutcome outcome,
+  ) async {
     final provider = context.read<PantryProvider>();
     try {
-      await provider.resolveItemStatus(item.id, status);
+      await provider.resolveItem(item.id, outcome);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            status == 'consumed'
+            outcome == RemovalOutcome.used
                 ? 'Marked ${item.name} as used!'
-                : 'Removed ${item.name} from active pantry',
+                : 'Logged ${item.name} as thrown away',
           ),
         ),
       );
@@ -62,7 +67,9 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
     final thisWeek = provider.expiringThisWeek;
     final later = provider.expiringLater;
     final expired = provider.expiredItems;
-    final urgent = provider.urgentItem;
+    final useFirst = provider.useFirstItems;
+    final urgent = useFirst.isEmpty ? null : useFirst.first;
+    final urgentRisk = urgent == null ? null : provider.riskFor(urgent);
 
     final displayedList = _selectedFilter == 0
         ? thisWeek
@@ -170,7 +177,10 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
                         shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
-                      child: const Text('🥚', style: TextStyle(fontSize: 30)),
+                      child: Text(
+                        _emojiForCategory(urgent.category),
+                        style: const TextStyle(fontSize: 30),
+                      ),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -197,20 +207,35 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            urgent.daysUntilExpiry == 0
-                                ? '${urgent.name} expires today!'
-                                : '${urgent.name} will expire in ${urgent.daysUntilExpiry} days',
+                            _useFirstReason(urgent, urgentRisk),
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.alertText,
                             ),
                           ),
+                          if (useFirst.length > 1) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Next: ${useFirst.skip(1).take(3).map((i) => i.name).join(', ')}'
+                              '${useFirst.length > 4 ? ' +${useFirst.length - 4} more' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.alertText.withValues(
+                                  alpha: 0.8,
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 10),
                           SizedBox(
                             height: 36,
                             child: ElevatedButton(
-                              onPressed: () =>
-                                  _handleItemAction(urgent, 'consumed'),
+                              onPressed: () => _handleItemAction(
+                                urgent,
+                                RemovalOutcome.used,
+                              ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.alertText,
                                 minimumSize: const Size(0, 36),
@@ -304,13 +329,23 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              item.name,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textDark,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    item.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textDark,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                WasteRiskBadge(risk: provider.riskFor(item)),
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -363,7 +398,8 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
                         IconButton(
                           tooltip: 'Mark as used',
                           visualDensity: VisualDensity.compact,
-                          onPressed: () => _handleItemAction(item, 'consumed'),
+                          onPressed: () =>
+                              _handleItemAction(item, RemovalOutcome.used),
                           icon: const Icon(
                             Icons.check_circle_outline_rounded,
                             color: AppColors.green,
@@ -373,7 +409,8 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
                       IconButton(
                         tooltip: 'Discard item',
                         visualDensity: VisualDensity.compact,
-                        onPressed: () => _handleItemAction(item, 'discarded'),
+                        onPressed: () =>
+                            _handleItemAction(item, RemovalOutcome.discarded),
                         icon: const Icon(
                           Icons.delete_outline_rounded,
                           color: AppColors.alertText,
@@ -437,6 +474,19 @@ class _ExpiryTrackerScreenState extends State<ExpiryTrackerScreen> {
         ),
       ),
     );
+  }
+
+  String _useFirstReason(PantryItem item, WasteRisk? risk) {
+    final days = item.daysUntilExpiry;
+    final expiry = days == null
+        ? null
+        : days == 0
+        ? 'expires today'
+        : 'expires in $days day${days == 1 ? '' : 's'}';
+    final riskText = risk != null && risk.level == WasteRiskLevel.high
+        ? '${(risk.risk * 100).round()}% waste risk'
+        : null;
+    return '${item.name} · ${[?expiry, ?riskText].join(' · ')}';
   }
 
   String _emojiForCategory(FoodCategory cat) {

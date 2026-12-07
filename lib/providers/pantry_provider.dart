@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../database/db_helper.dart';
 import '../database/seed_data.dart';
 import '../models/pantry_item.dart';
+import '../services/waste_risk_service.dart';
 
 class PantryProvider extends ChangeNotifier {
   final List<PantryItem> _items = [];
@@ -81,6 +82,52 @@ class PantryProvider extends ChangeNotifier {
     return s;
   }
 
+  // --- Waste history & risk ---
+  /// Per-category (discarded, total) counts from pantry_events.
+  final Map<FoodCategory, ({int discarded, int total})> _wasteCounts = {};
+
+  /// discarded / total for this category, or 0.3 with no history (cold start).
+  double pastWasteRate(FoodCategory category) {
+    final c = _wasteCounts[category];
+    if (c == null || c.total == 0) return kColdStartWasteRate;
+    return c.discarded / c.total;
+  }
+
+  /// Model risk for [item], or null if the model is not loaded.
+  WasteRisk? riskFor(PantryItem item) => WasteRiskService.instance.predict(
+    item,
+    pastWasteRate: pastWasteRate(item.category),
+  );
+
+  void _countOutcome(FoodCategory category, RemovalOutcome outcome) {
+    final c = _wasteCounts[category] ?? (discarded: 0, total: 0);
+    _wasteCounts[category] = (
+      discarded: c.discarded + (outcome == RemovalOutcome.discarded ? 1 : 0),
+      total: c.total + 1,
+    );
+  }
+
+  Future<void> _loadWasteRates(int generation) async {
+    try {
+      final rows = await DbHelper.instance.fetchWasteRates();
+      if (generation != _loadGeneration) return;
+      _wasteCounts.clear();
+      for (final r in rows) {
+        final cat = FoodCategory.values.firstWhere(
+          (e) => e.name == r['category'],
+          orElse: () => FoodCategory.other,
+        );
+        _wasteCounts[cat] = (
+          discarded: (r['discarded_count'] as num).toInt(),
+          total: (r['total_count'] as num).toInt(),
+        );
+      }
+    } catch (e) {
+      // Table/view missing or offline: fall back to the cold-start rate.
+      debugPrint('Waste rates unavailable, using cold-start rate: $e');
+    }
+  }
+
   String? _dateKey(DateTime? d) => d?.toIso8601String().split('T').first;
 
   bool _isSameBatch({
@@ -147,6 +194,7 @@ class PantryProvider extends ChangeNotifier {
     _itemMutationVersion.clear();
     _savedRecipeTitles.clear();
     _shoppingList.clear();
+    _wasteCounts.clear();
     _selectedEquipment
       ..clear()
       ..addAll({'Rice Cooker', 'Kettle'});
@@ -276,6 +324,9 @@ class PantryProvider extends ChangeNotifier {
       }
 
       final equip = await DbHelper.instance.fetchUserEquipment();
+      if (generation != _loadGeneration) return;
+
+      await _loadWasteRates(generation);
       if (generation != _loadGeneration) return;
 
       _selectedEquipment
@@ -610,7 +661,9 @@ class PantryProvider extends ChangeNotifier {
     });
   }
 
-  Future<void> resolveItemStatus(String id, String status) {
+  /// Removes an item from the active pantry and logs what happened to it.
+  Future<void> resolveItem(String id, RemovalOutcome outcome) {
+    final status = outcome == RemovalOutcome.used ? 'consumed' : 'discarded';
     return _enqueueMutation(() async {
       final generation = _loadGeneration;
       final index = _items.indexWhere((i) => i.id == id);
@@ -622,15 +675,22 @@ class PantryProvider extends ChangeNotifier {
       notifyListeners();
 
       if (_hasAuthenticatedUser) {
+        Object? failure;
+        StackTrace? failureTrace;
         try {
           await DbHelper.instance.updateItemStatus(id, status);
-        } catch (e) {
+        } catch (e, st) {
+          failure = e;
+          failureTrace = st;
           try {
             final serverRows = await DbHelper.instance.fetchPantryItems();
             final stillActive = serverRows.any((r) => r['id'].toString() == id);
-            if (!stillActive) return;
+            // The update landed before the error (e.g. timeout on the reply).
+            if (!stillActive) failure = null;
           } catch (_) {}
+        }
 
+        if (failure != null) {
           if (generation == _loadGeneration &&
               !_items.any((i) => i.id == id)) {
             final safeIndex = index.clamp(0, _items.length).toInt();
@@ -640,10 +700,31 @@ class PantryProvider extends ChangeNotifier {
             }
             notifyListeners();
           }
-          rethrow;
+          Error.throwWithStackTrace(failure, failureTrace!);
         }
+        await _logEvent(removed, outcome);
       }
+      if (generation != _loadGeneration) return;
+      _countOutcome(removed.category, outcome);
+      notifyListeners();
     });
+  }
+
+  /// Best effort: a failed log must not undo a removal that already committed.
+  Future<void> _logEvent(PantryItem item, RemovalOutcome outcome) async {
+    try {
+      await DbHelper.instance.insertPantryEvent({
+        'item_name': item.name,
+        'category': item.category.name,
+        'storage_location': item.storageLocation.name,
+        'quantity': item.quantity,
+        'expiry_date': _dateKey(item.expiryDate),
+        'added_at': item.addedAt.toUtc().toIso8601String(),
+        'outcome': outcome.name,
+      });
+    } catch (e) {
+      debugPrint('Failed to log pantry event for ${item.name}: $e');
+    }
   }
 
   Future<void> updateEquipment(Set<String> equipment) async {
@@ -679,6 +760,26 @@ class PantryProvider extends ChangeNotifier {
       final days = item.daysUntilExpiry;
       return days != null && days < 0;
     }).toList();
+  }
+
+  /// Non-expired items to eat first: high waste risk, or expiring within 3
+  /// days. Highest risk first; ties (or no model) by soonest expiry.
+  List<PantryItem> get useFirstItems {
+    final risks = {for (final i in _items) i.id: riskFor(i)};
+    final list = _items.where((item) {
+      final days = item.daysUntilExpiry;
+      if (days != null && days < 0) return false;
+      final isHigh = risks[item.id]?.level == WasteRiskLevel.high;
+      return isHigh || (days != null && days <= 3);
+    }).toList();
+    list.sort((a, b) {
+      final byRisk = (risks[b.id]?.risk ?? 0).compareTo(risks[a.id]?.risk ?? 0);
+      if (byRisk != 0) return byRisk;
+      return (a.daysUntilExpiry ?? kNoExpiryDays).compareTo(
+        b.daysUntilExpiry ?? kNoExpiryDays,
+      );
+    });
+    return list;
   }
 
   PantryItem? get urgentItem {

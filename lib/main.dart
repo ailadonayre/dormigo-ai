@@ -7,6 +7,7 @@ import 'providers/auth_provider.dart';
 import 'providers/pantry_provider.dart';
 import 'screens/amigo_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/waste_risk_service.dart';
 import 'utils/theme.dart';
 
 String _firstNonEmpty(List<String?> candidates) {
@@ -54,6 +55,8 @@ Future<void> main() async {
       print('SUPABASE_DEBUG -> init failed: $e');
     }
   }
+
+  await WasteRiskService.instance.loadFromAsset();
 
   runApp(
     MultiProvider(

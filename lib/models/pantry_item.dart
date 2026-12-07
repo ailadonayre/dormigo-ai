@@ -4,6 +4,9 @@ enum StorageLocation { shelf, fridge, freezer }
 
 enum ExpiryStatus { expired, useFirst, expiringSoon, fresh, noDate }
 
+/// What happened to an item when it left the pantry (logged to pantry_events).
+enum RemovalOutcome { used, discarded }
+
 class PantryItem {
   final String id;
   final String name;
@@ -104,7 +107,7 @@ class PantryItem {
       'unit': unit,
       'expiry_date': expiryDate?.toIso8601String(),
       'storage_location': storageLocation.name,
-      'added_at': addedAt.toIso8601String(),
+      'created_at': addedAt.toIso8601String(),
       if (imagePath != null) 'image_url': imagePath,
     };
   }
@@ -114,7 +117,7 @@ class PantryItem {
       id: map['id'].toString(),
       name: map['name'],
       category: FoodCategory.values.firstWhere(
-        (e) => e.name == map['category'],
+        (e) => e.name == map['category']?.toString().toLowerCase(),
         orElse: () => FoodCategory.other,
       ),
       quantity: (map['quantity'] as num).toDouble(),
@@ -123,11 +126,12 @@ class PantryItem {
           ? DateTime.parse(map['expiry_date'])
           : null,
       storageLocation: StorageLocation.values.firstWhere(
-        (e) => e.name == map['storage_location'],
+        (e) => e.name == map['storage_location']?.toString().toLowerCase(),
         orElse: () => StorageLocation.shelf,
       ),
-      addedAt: map['added_at'] != null
-          ? DateTime.parse(map['added_at'])
+      // The parent schema names this column created_at.
+      addedAt: (map['created_at'] ?? map['added_at']) != null
+          ? DateTime.parse(map['created_at'] ?? map['added_at'])
           : DateTime.now(),
       imagePath: map['image_url'] as String?,
     );

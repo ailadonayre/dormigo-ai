@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../models/pantry_item.dart';
 import '../providers/pantry_provider.dart';
 import '../utils/theme.dart';
+import '../widgets/removal_outcome_dialog.dart';
+import '../widgets/waste_risk_badge.dart';
 import 'dorm_equipment_screen.dart';
 import 'expiry_tracker_screen.dart';
 
@@ -34,33 +36,14 @@ class _PantryScreenState extends State<PantryScreen> {
   }
 
   Future<void> _confirmAndDelete(PantryItem item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Item'),
-        content: Text('Remove "${item.name}" from your pantry?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.alertText),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
+    final choice = await askRemovalOutcome(context, item.name);
+    if (choice == null || !mounted) return;
 
     try {
-      await context.read<PantryProvider>().deleteItem(item.id);
+      await removeWithOutcome(context.read<PantryProvider>(), item, choice);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Removed ${item.name} from pantry')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(removalMessage(item, choice))));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -349,6 +332,11 @@ class _PantryItemCard extends StatelessWidget {
                   ),
                   Positioned(
                     top: 4,
+                    left: 4,
+                    child: WasteRiskBadge(risk: provider.riskFor(item)),
+                  ),
+                  Positioned(
+                    top: 4,
                     right: 4,
                     child: InkWell(
                       onTap: onDelete,
@@ -585,13 +573,18 @@ class _PantryItemFormSheetState extends State<_PantryItemFormSheet> {
     if (!_isEditing || _saving) return;
     setState(() => _saving = true);
     final item = widget.existing!;
+    final provider = context.read<PantryProvider>();
+    final choice = await askRemovalOutcome(context, item.name);
+    if (choice == null || !mounted) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
     try {
-      await context.read<PantryProvider>().deleteItem(item.id);
+      await removeWithOutcome(provider, item, choice);
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Removed ${item.name} from pantry')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(removalMessage(item, choice))));
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
