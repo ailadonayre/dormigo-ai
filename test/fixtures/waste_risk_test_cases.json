@@ -1,0 +1,142 @@
+[
+  {
+    "input": {
+      "category": "vegetables",
+      "storage_location": "fridge",
+      "days_until_expiry": 4,
+      "days_since_added": 3,
+      "quantity": 1,
+      "past_waste_rate": 0.75
+    },
+    "expected": {
+      "risk": 0.8726,
+      "level": "high"
+    }
+  },
+  {
+    "input": {
+      "category": "grains",
+      "storage_location": "shelf",
+      "days_until_expiry": 90,
+      "days_since_added": 10,
+      "quantity": 2,
+      "past_waste_rate": 0.05
+    },
+    "expected": {
+      "risk": 0.0,
+      "level": "low"
+    }
+  },
+  {
+    "input": {
+      "category": "dairy",
+      "storage_location": "fridge",
+      "days_until_expiry": 1,
+      "days_since_added": 8,
+      "quantity": 1,
+      "past_waste_rate": 0.4
+    },
+    "expected": {
+      "risk": 0.8648,
+      "level": "high"
+    }
+  },
+  {
+    "input": {
+      "category": "protein",
+      "storage_location": "freezer",
+      "days_until_expiry": 60,
+      "days_since_added": 2,
+      "quantity": 3,
+      "past_waste_rate": 0.3
+    },
+    "expected": {
+      "risk": 0.0,
+      "level": "low"
+    }
+  },
+  {
+    "input": {
+      "category": "vegetables",
+      "storage_location": "shelf",
+      "days_until_expiry": 0,
+      "days_since_added": 4,
+      "quantity": 2.7,
+      "past_waste_rate": 0.3
+    },
+    "expected": {
+      "risk": 0.8337,
+      "level": "high"
+    }
+  },
+  {
+    "input": {
+      "category": "grains",
+      "storage_location": "shelf",
+      "days_until_expiry": 117,
+      "days_since_added": 1,
+      "quantity": 2.9,
+      "past_waste_rate": 0.11
+    },
+    "expected": {
+      "risk": 0.0,
+      "level": "low"
+    }
+  },
+  {
+    "input": {
+      "category": "grains",
+      "storage_location": "shelf",
+      "days_until_expiry": 112,
+      "days_since_added": 9,
+      "quantity": 1.8,
+      "past_waste_rate": 0.01
+    },
+    "expected": {
+      "risk": 0.0,
+      "level": "low"
+    }
+  },
+  {
+    "input": {
+      "category": "other",
+      "storage_location": "shelf",
+      "days_until_expiry": 23,
+      "days_since_added": 6,
+      "quantity": 3.7,
+      "past_waste_rate": 0.18
+    },
+    "expected": {
+      "risk": 0.0172,
+      "level": "low"
+    }
+  },
+  {
+    "input": {
+      "category": "other",
+      "storage_location": "shelf",
+      "days_until_expiry": 18,
+      "days_since_added": 10,
+      "quantity": 3.5,
+      "past_waste_rate": 0.21
+    },
+    "expected": {
+      "risk": 0.0675,
+      "level": "low"
+    }
+  },
+  {
+    "input": {
+      "category": "protein",
+      "storage_location": "freezer",
+      "days_until_expiry": 76,
+      "days_since_added": 14,
+      "quantity": 1.9,
+      "past_waste_rate": 0.16
+    },
+    "expected": {
+      "risk": 0.0,
+      "level": "low"
+    }
+  }
+]
