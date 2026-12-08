@@ -452,7 +452,7 @@ DORMIGO was developed by a team of students as part of an academic software deve
 
 | Contributor | GitHub | Contribution |
 |---|---|---|
-| Aila Roshiele Donayre | [@ailadonayre](https://github.com/ailadonayre) | App integration: `pantry_events` and `user_waste_rates`, `WasteRiskService`, risk badges, "Use First!" ordering, migrations, tests; README documentation |
+| Aila Roshiele Donayre | [@ailaroshiele](https://github.com/ailaroshiele) | App integration: `pantry_events` and `user_waste_rates`, `WasteRiskService`, risk badges, "Use First!" ordering, migrations, tests; README documentation |
 | Gil Bryan Guillermo | [@gritzoogil](https://github.com/gritzoogil) | Model training notebook, trained weights, and test cases (`ai/`) |
 | Lenard Andrei Panganiban | [@LenardAndrei](https://github.com/LenardAndrei) | README documentation |
 | Vince Anjo Villar | [@FerosC101](https://github.com/FerosC101) | AI application documentation |
